@@ -1,0 +1,10 @@
+streamlit
+python-dotenv
+anthropic
+PyMuPDF
+python-docx
+python-pptx
+Pillow
+psycopg2-binary
+pgvector
+sentence-transformers

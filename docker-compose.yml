@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: doc-intel-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: doc_intel
+      POSTGRES_PASSWORD: doc_intel
+      POSTGRES_DB: doc_intel
+    ports:
+      - "5545:5432"
+    volumes:
+      - doc_intel_pg_data:/var/lib/postgresql/data
+
+volumes:
+  doc_intel_pg_data:

@@ -31,6 +31,7 @@ st.session_state.setdefault("document", None)       # dict describing the curren
 st.session_state.setdefault("chat_history", [])      # list of turn dicts, oldest first
 st.session_state.setdefault("upload_epoch", 0)        # bumped by "Clear Session" to reset the uploader widget
 st.session_state.setdefault("_last_uploaded_hash", None)
+st.session_state.setdefault("web_search_enabled", False)  # session-only toggle; gates the web_search tool at request-build time
 
 
 # ---------------------------------------------------------------------------
@@ -126,12 +127,13 @@ def _render_sources(sources: list[dict], images_by_ref: dict[str, ImageUnit]) ->
         reference = s.get("reference")
         content = s.get("content")
 
+        is_web = isinstance(reference, str) and reference.startswith(("http://", "https://"))
         header = f"**{doc}** — page/slide {page}" if page is not None else f"**{doc}**"
         if similarity is not None:
             header += f"  ·  similarity {similarity:.3f}"
         st.markdown(header)
         if reference:
-            st.caption(reference)
+            st.markdown(f"[{reference}]({reference})") if is_web else st.caption(reference)
         if content:
             preview = content[:300] + ("..." if len(content) > 300 else "")
             st.text(preview)
@@ -246,6 +248,22 @@ with st.sidebar:
             st.warning(f"Database unavailable: {doc['db_error']}")
 
     st.divider()
+    st.subheader("Tools")
+    st.toggle(
+        "Enable Web Search",
+        key="web_search_enabled",
+        help=(
+            "Off by default. When off, Claude is never given the web_search tool, "
+            "so it cannot search the web — questions the document can't answer come "
+            "back as 'not found'. Flip it any time; it takes effect on your next question."
+        ),
+    )
+    if st.session_state.web_search_enabled:
+        st.caption("🌐 Web search is **on** — Claude may fall back to the web when the document falls short.")
+    else:
+        st.caption("🔒 Web search is **off** — answers come only from the uploaded document and its images.")
+
+    st.divider()
     if st.button("🗑️ Clear Session", use_container_width=True):
         st.session_state.document = None
         st.session_state.chat_history = []
@@ -271,10 +289,14 @@ with tab_chat:
     else:
         st.caption(
             "Claude decides for itself whether to search the document's text, "
-            "analyze a specific image, or both, via native tool use."
+            "analyze a specific image, or both, via native tool use — plus the "
+            "web, but only when web search is toggled on in the sidebar."
         )
         for idx, turn in enumerate(st.session_state.chat_history):
             render_turn(turn, images_by_ref, key_suffix=f"hist{idx}")
+
+    web_on = st.session_state.web_search_enabled
+    st.caption(f"Web search: **{'On' if web_on else 'Off'}**  ·  toggle it in the sidebar")
 
     prompt = st.chat_input(
         "Ask a question about the document..." if doc is not None else "Upload a document first",
@@ -284,7 +306,12 @@ with tab_chat:
     if prompt and doc is not None:
         try:
             with st.spinner("Thinking..."):
-                agent_answer = run_agent(prompt, document_name=doc["result"].document, images=doc["result"].images)
+                agent_answer = run_agent(
+                    prompt,
+                    document_name=doc["result"].document,
+                    images=doc["result"].images,
+                    web_search_enabled=st.session_state.web_search_enabled,
+                )
             turn = asdict(agent_answer)
             turn["asked_at"] = datetime.now().isoformat(timespec="seconds")
         except Exception as e:

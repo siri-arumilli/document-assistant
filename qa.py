@@ -61,7 +61,8 @@ class Answer:
     """Structured output contract for question-answering, shared across source types.
 
     source_type distinguishes where the answer was grounded ("text", "image",
-    or "not_found" when neither turned up anything relevant), so a caller can
+    "web" when it fell back to a web search, or "not_found" when nothing turned
+    up anything relevant), so a caller can
     trace and render each response consistently regardless of how it was
     produced. confidence is Claude's own assessment of how well `sources`
     supports `answer` — always 0.0 when source_type="not_found".
@@ -96,8 +97,8 @@ def validate_answer_contract(data: dict) -> list[str]:
     require("sources", list)
     require("confidence", (int, float))
 
-    if isinstance(data.get("source_type"), str) and data["source_type"] not in ("text", "image", "not_found"):
-        errors.append(f"source_type must be 'text', 'image', or 'not_found', got {data['source_type']!r}")
+    if isinstance(data.get("source_type"), str) and data["source_type"] not in ("text", "image", "web", "not_found"):
+        errors.append(f"source_type must be 'text', 'image', 'web', or 'not_found', got {data['source_type']!r}")
     if isinstance(data.get("question"), str) and not data["question"].strip():
         errors.append("question must not be empty")
     if isinstance(data.get("answer"), str) and not data["answer"].strip():
